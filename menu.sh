@@ -1,9 +1,9 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# ============================================================================
-#  TERMUX YÖNETİM MENÜSÜ
-#  Kullanım: bash menu.sh
-#  32-bit dahil tüm Termux mimarilerinde çalışır (saf bash, ek paket gerekmez)
-# ============================================================================
+
+
+
+
+
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$DIR" || exit 1
@@ -34,8 +34,8 @@ start_bot() {
     echo "❌ Paketler kurulu değil. Önce '1) Kurulum' seçeneğini çalıştırın."
     return
   fi
-  # Android'in arka planda ağı/CPU'yu kısıtlayıp bağlantıyı koparmaması için
-  # uyku kilidi al (Termux:API uygulaması + termux-api paketi gerekir).
+
+
   if command -v termux-wake-lock >/dev/null 2>&1; then
     termux-wake-lock
     echo "🔒 Uyku kilidi alındı (arka planda kesintisiz çalışması için)."
@@ -46,8 +46,8 @@ start_bot() {
     echo "    OFFLINE görünebilir, işlem PID olarak canlı kalsa bile."
   fi
   echo "🚀 Bot arka planda başlatılıyor..."
-  # Bazı mobil ağlarda/Termux'ta bozuk IPv6 yönlendirmesi bağlantı zaman
-  # aşımlarına sebep olabiliyor; Node'u önce IPv4 denemeye zorluyoruz.
+
+
   NODE_OPTIONS="--dns-result-order=ipv4first" nohup node index.js >> "$LOG_FILE" 2>&1 &
   echo $! > "$PID_FILE"
   sleep 1

@@ -16,13 +16,13 @@ const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
 
-// ENV / SABİTLER
+
 const TOKEN = process.env.TOKEN;
 const CLIENT_ID = process.env.CLIENT_ID;
 const OWNER_ID = process.env.OWNER_ID;
 const DEFAULT_PRICE = 10;
 
-// Botun ihtiyaç duyduğu izinler (OAuth2 "bot ekle" linki için)
+
 const BOT_INVITE_PERMISSIONS = new PermissionsBitField([
   PermissionFlagsBits.ManageRoles,
   PermissionFlagsBits.ManageChannels,
@@ -44,9 +44,9 @@ if (!TOKEN || !CLIENT_ID || !OWNER_ID) {
   process.exit(1);
 }
 
-// Beklenmeyen/yakalanmamış hatalar botu tamamen kapatmasın diye (Node.js
-// varsayılan olarak yakalanmamış promise reddinde process'i sonlandırır).
-// Hata loglanır ama bot arka planda çalışmaya devam eder.
+
+
+
 process.on('unhandledRejection', (reason) => {
   console.error('Yakalanamayan promise hatası (bot çalışmaya devam ediyor):', reason);
 });
@@ -54,7 +54,7 @@ process.on('uncaughtException', (err) => {
   console.error('Yakalanamayan hata (bot çalışmaya devam ediyor):', err);
 });
 
-// VERİTABANI (SQLite3 - better-sqlite3)
+
 const db = new Database(path.join(__dirname, 'bot.db'));
 db.pragma('journal_mode = WAL');
 
@@ -102,7 +102,7 @@ CREATE TABLE IF NOT EXISTS known_guilds (
 );
 `);
 
-// DB YARDIMCI FONKSİYONLARI
+
 function getSetting(key, fallback = null) {
   try {
     const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
@@ -130,13 +130,13 @@ function getPrice() {
   return Number.isFinite(n) ? n : DEFAULT_PRICE;
 }
 
-// Bot sahibine (owner) sıcak/samimi hitap eder ("Patronum, ..."), diğer
-// kullanıcılara nötr/mesafeli kalır (ekstra samimiyet eklenmez).
+
+
 function addressPrefix(userId) {
   return userId === OWNER_ID ? 'Patronum, ' : '';
 }
 
-// Yapay zeka sağlayıcısı: openrouter | gemini | openai | claude
+
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'openrouter').toLowerCase();
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
@@ -154,10 +154,10 @@ const CLAUDE_MODEL = process.env.CLAUDE_MODEL || 'claude-3-5-haiku-latest';
 
 const BOT_TRIGGER_NAME = (process.env.BOT_TRIGGER_NAME || '').toLowerCase();
 
-// Kanal başına son 50 mesajı (kullanıcı+bot) RAM'de tutar; bot yeniden
-// başlayınca sıfırlanır, kalıcı değildir.
+
+
 const CHAT_HISTORY_LIMIT = 50;
-const chatHistories = new Map(); // channelId -> [{role, content}, ...]
+const chatHistories = new Map();
 
 function getHistory(channelId) {
   return chatHistories.get(channelId) || [];
@@ -295,7 +295,7 @@ async function askAI(channelId, userText, isOwner) {
   return reply;
 }
 
-// Discord mesaj limiti (2000 karakter) aşılırsa parçalara böler
+
 function chunkText(text, size = 1900) {
   const chunks = [];
   let remaining = text;
@@ -350,7 +350,7 @@ function deductCredits(userId, amount) {
   }
 }
 
-// DISCORD CLIENT
+
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -363,7 +363,7 @@ const client = new Client({
   partials: [Partials.Channel],
 });
 
-// SLASH KOMUT TANIMLARI
+
 const commands = [
   new SlashCommandBuilder()
     .setName('ekle')
@@ -464,11 +464,11 @@ async function registerCommands() {
   try {
     const testGuildId = process.env.TEST_GUILD_ID;
     if (testGuildId) {
-      // Guild'e özel kayıt anında yansır (test için idealdir)
+
       await rest.put(Routes.applicationGuildCommands(CLIENT_ID, testGuildId), { body: commands });
       console.log(`Slash komutları TEST_GUILD_ID (${testGuildId}) sunucusuna ANINDA kaydedildi.`);
     } else {
-      // Global kayıt tüm sunucularda çalışır ama yayılması ilk seferde ~1 saate kadar sürebilir
+
       await rest.put(Routes.applicationCommands(CLIENT_ID), { body: commands });
       console.log('Slash komutları GLOBAL olarak kaydedildi (ilk yayılma ~1 saat sürebilir).');
     }
@@ -477,11 +477,11 @@ async function registerCommands() {
   }
 }
 
-// YARDIMCI: Sunucu yedeği alma (roller + kanallar -> JSON)
+
 async function backupGuild(guild) {
   try {
     const roles = guild.roles.cache
-      .filter((r) => r.id !== guild.id) // @everyone hariç
+      .filter((r) => r.id !== guild.id)
       .sort((a, b) => b.position - a.position)
       .map((r) => ({
         oldId: r.id,
@@ -507,7 +507,7 @@ async function backupGuild(guild) {
         userLimit: ch.userLimit || undefined,
         permissionOverwrites: ch.permissionOverwrites.cache.map((po) => ({
           id: po.id,
-          type: po.type, // 0 = role, 1 = member
+          type: po.type,
           allow: po.allow.bitfield.toString(),
           deny: po.deny.bitfield.toString(),
         })),
@@ -526,8 +526,8 @@ async function backupGuild(guild) {
   }
 }
 
-// Sunucu listesi anlık görüntüsü (guilds.json) - Termux menüsü bot kapalıyken
-// bile son bilinen sunucu listesini gösterebilsin diye diske yazılır.
+
+
 function saveGuildsSnapshot() {
   try {
     const snapshot = [...client.guilds.cache.values()].map((g) => ({
@@ -541,8 +541,8 @@ function saveGuildsSnapshot() {
   }
 }
 
-// guildCreate'in gerçek zamanlı tetiklenmesi VE bot kapalıyken eklenip ready
-// anında fark edilen sunucular için ortak işleyici.
+
+
 async function processGuildJoin(guild) {
   await backupGuild(guild);
 
@@ -570,10 +570,10 @@ async function processGuildJoin(guild) {
     return;
   }
 
-  // Ödeme akışı dışında eklenmiş: botu bizzat owner eklediyse (test) izin ver, aksi halde çık.
+
   let addedByOwner = false;
   try {
-    const auditLogs = await guild.fetchAuditLogs({ type: 28, limit: 5 }); // AuditLogEvent.BotAdd
+    const auditLogs = await guild.fetchAuditLogs({ type: 28, limit: 5 });
     const entry = auditLogs.entries.find((e) => e.targetId === client.user.id);
     if (entry && entry.executorId === OWNER_ID) addedByOwner = true;
   } catch (err) {
@@ -634,9 +634,9 @@ client.on(Events.GuildCreate, async (guild) => {
   }
 });
 
-// Bot kapalıyken (çevrimdışıyken) biri botu bir sunucuya eklerse, o katılım
-// guildCreate olarak tetiklenmez — bot tekrar bağlanınca ready anında bilinen
-// sunucu listesiyle karşılaştırıp kaçırılan katılımları burada yakalıyoruz.
+
+
+
 async function catchUpMissedGuilds() {
   try {
     const known = new Set(db.prepare('SELECT guild_id FROM known_guilds').all().map((r) => r.guild_id));
@@ -654,17 +654,17 @@ async function catchUpMissedGuilds() {
   }
 }
 
-// Bot bir sunucudan çıkarılırsa (kick edilirse veya /cik ile çıkılırsa) listeyi güncelle
+
 client.on(Events.GuildDelete, (guild) => {
   db.prepare('DELETE FROM known_guilds WHERE guild_id = ?').run(guild.id);
   saveGuildsSnapshot();
 });
 
-// SERBEST SOHBET: Bot etiketlenince VEYA mesajda adı geçince yapay zeka
-// ile bol bol sohbet eder.
+
+
 client.on(Events.MessageCreate, async (message) => {
   try {
-    if (message.author.bot) return; // botlara ve kendine cevap verme
+    if (message.author.bot) return;
 
     const mentioned = client.user && message.mentions.has(client.user);
     const triggerName = (BOT_TRIGGER_NAME || client.user.username || '').toLowerCase();
@@ -676,9 +676,9 @@ client.on(Events.MessageCreate, async (message) => {
       (AI_PROVIDER === 'openai' && OPENAI_API_KEY) ||
       (AI_PROVIDER === 'claude' && ANTHROPIC_API_KEY) ||
       (AI_PROVIDER === 'openrouter' && OPENROUTER_API_KEY);
-    if (!providerConfigured) return; // yapılandırılmamışsa sessizce yok say
+    if (!providerConfigured) return;
 
-    // Etiket tag'lerini (<@id>) temizleyip düz metni çıkar
+
     const cleaned = message.content.replace(/<@!?\d+>/g, '').trim();
     if (!cleaned) return;
 
@@ -686,7 +686,7 @@ client.on(Events.MessageCreate, async (message) => {
 
     const isOwner = message.author.id === OWNER_ID;
     const reply = await askAI(message.channel.id, cleaned, isOwner);
-    const finalText = isOwner ? `${reply}` : reply; // owner tonu zaten sistem promptunda ayarlı
+    const finalText = isOwner ? `${reply}` : reply;
 
     const chunks = chunkText(finalText);
     for (const chunk of chunks) {
@@ -697,7 +697,7 @@ client.on(Events.MessageCreate, async (message) => {
   }
 });
 
-// Anlık Audit Log DM Alarmı
+
 client.on(Events.GuildAuditLogEntryCreate, async (auditLogEntry, guild) => {
   try {
     const { action, executorId, targetId, reason } = auditLogEntry;
@@ -706,7 +706,7 @@ client.on(Events.GuildAuditLogEntryCreate, async (auditLogEntry, guild) => {
       'RoleDelete',
       'MemberBanAdd',
       'MemberKick',
-      'MemberUpdate', // timeout/mute değişiklikleri de burada geçebilir
+      'MemberUpdate',
     ];
 
     if (!watchedActions.includes(action)) return;
@@ -734,10 +734,10 @@ client.on(Events.GuildAuditLogEntryCreate, async (auditLogEntry, guild) => {
   }
 });
 
-// /kurtar: Hiyerarşik sıfırdan geri yükleme
-// Adım bildirimi Discord tarafında (rate limit/zaman aşımı vb.) hata verirse
-// bile ASIL kurtarma işlemini (rol/kanal oluşturma) durdurmasın diye ayrı
-// bir güvenli fonksiyona alındı.
+
+
+
+
 async function safeStatusUpdate(interaction, text) {
   try {
     await interaction.editReply(text);
@@ -770,9 +770,9 @@ async function runKurtar(interaction) {
     }
 
     await safeStatusUpdate(interaction, '🔧 Adım 3/4: Roller yedekten sıfırdan kuruluyor...');
-    const idMap = new Map(); // oldId -> newId
-    // Yönetilen (managed - entegrasyon/bot) roller tekrar oluşturulmaya
-    // çalışılmasın diye yedekten filtrelenir.
+    const idMap = new Map();
+
+
     const sortedRoles = [...backup.roles].filter((r) => !r.managed).sort((a, b) => a.position - b.position);
     for (const r of sortedRoles) {
       try {
@@ -794,7 +794,7 @@ async function runKurtar(interaction) {
     const parentIdMap = new Map();
     const sortedChannels = [...backup.channels].sort((a, b) => a.position - b.position);
 
-    // Önce kategorileri oluştur
+
     for (const ch of sortedChannels.filter((c) => c.type === ChannelType.GuildCategory)) {
       try {
         const overwrites = ch.permissionOverwrites
@@ -812,7 +812,7 @@ async function runKurtar(interaction) {
       }
     }
 
-    // Sonra diğer kanalları oluştur
+
     for (const ch of sortedChannels.filter((c) => c.type !== ChannelType.GuildCategory)) {
       try {
         const overwrites = ch.permissionOverwrites
@@ -847,12 +847,12 @@ function remapOverwrite(po, guild, idMap) {
   try {
     let id = po.id;
     if (po.type === 0) {
-      // rol
+
       if (po.id === guild.id) {
-        id = guild.id; // @everyone sabit kalır
+        id = guild.id;
       } else {
         id = idMap.get(po.id);
-        if (!id) return null; // eski rol artık yoksa atla
+        if (!id) return null;
       }
     }
     return {
@@ -867,9 +867,9 @@ function remapOverwrite(po, guild, idMap) {
   }
 }
 
-// /karantina: Akıllı karantina (önceden kilitli kanalları koru)
+
 function getOriginalSendState(channel, guild) {
-  const po = channel.permissionOverwrites.cache.get(guild.id); // @everyone
+  const po = channel.permissionOverwrites.cache.get(guild.id);
   if (!po) return 'inherit';
   if (po.deny.has(PermissionFlagsBits.SendMessages)) return 'deny';
   if (po.allow.has(PermissionFlagsBits.SendMessages)) return 'allow';
@@ -920,11 +920,11 @@ async function deactivateQuarantine(interaction) {
       const channel = guild.channels.cache.get(lock.channel_id);
       if (!channel) continue;
 
-      // Zaten önceden kilitliyse (deny) dokunma -> orijinal durumunu koru
+
       if (lock.original_state === 'deny') continue;
 
       if (lock.original_state === 'inherit') {
-        // Karantina öncesi hiç override yoktu -> override'ı tamamen kaldır
+
         await channel.permissionOverwrites
           .delete(guild.id, 'Karantina kaldırıldı: orijinal duruma dönülüyor')
           .catch((e) => console.error('Karantina kaldırma hatası:', e));
@@ -948,14 +948,14 @@ async function deactivateQuarantine(interaction) {
   }
 }
 
-// INTERACTION HANDLER
+
 client.on(Events.InteractionCreate, async (interaction) => {
   if (!interaction.isChatInputCommand()) return;
 
   const { commandName } = interaction;
 
   try {
-    // -------------------- /ekle --------------------
+
     if (commandName === 'ekle') {
       await interaction.deferReply({ ephemeral: true });
 
@@ -967,7 +967,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
         return interaction.editReply(`❌ Yetersiz kredi! Gereken: **${price}**, mevcut: **${credits}**.`);
       }
 
-      // Davet linkini çözümle (sunucuya KATILMADAN sadece bilgi çek)
+
       const inviteCode = inviteInput.split('/').pop().replace(/\s/g, '');
       let invite;
       try {
@@ -980,12 +980,12 @@ client.on(Events.InteractionCreate, async (interaction) => {
         return interaction.editReply('❌ Bu davet linkinden bir sunucu bilgisi alınamadı.');
       }
 
-      // Bot zaten bu sunucudaysa
+
       if (client.guilds.cache.has(invite.guild.id)) {
         return interaction.editReply('ℹ️ Bot zaten bu sunucuda mevcut.');
       }
 
-      // Bekleyen istek oluştur (kredi henüz düşülmüyor, bot gerçekten katılınca düşülecek)
+
       db.prepare(
         `INSERT INTO pending_invites (user_id, guild_id, guild_name, cost, status, created_at)
          VALUES (?, ?, ?, ?, 'pending', ?)`
@@ -1009,7 +1009,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return interaction.editReply({ embeds: [embed] });
     }
 
-    // -------------------- /kredi --------------------
+
     if (commandName === 'kredi') {
       const credits = getCredits(interaction.user.id);
       return interaction.reply({
@@ -1018,7 +1018,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       });
     }
 
-    // -------------------- /fiyat-ayarla --------------------
+
     if (commandName === 'fiyat-ayarla') {
       if (interaction.user.id !== OWNER_ID) {
         return interaction.reply({ content: '❌ Bu komutu yalnızca bot sahibi kullanabilir.', ephemeral: true });
@@ -1028,7 +1028,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return interaction.reply({ content: `Patronum, /ekle fiyatı **${newPrice}** kredi olarak güncellendi. ✅`, ephemeral: true });
     }
 
-    // -------------------- /kredi-ver --------------------
+
     if (commandName === 'kredi-ver') {
       if (interaction.user.id !== OWNER_ID) {
         return interaction.reply({ content: '❌ Bu komutu yalnızca bot sahibi kullanabilir.', ephemeral: true });
@@ -1042,7 +1042,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       });
     }
 
-    // -------------------- /kredisil --------------------
+
     if (commandName === 'kredisil') {
       if (interaction.user.id !== OWNER_ID) {
         return interaction.reply({ content: '❌ Bu komutu yalnızca bot sahibi kullanabilir.', ephemeral: true });
@@ -1057,7 +1057,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return interaction.reply({ embeds: [embed], ephemeral: true });
     }
 
-    // -------------------- /sunucular --------------------
+
     if (commandName === 'sunucular') {
       await interaction.deferReply({ ephemeral: true });
       try {
@@ -1069,7 +1069,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
         const lines = guilds.map((g) => `**${g.name}**\n\`${g.id}\`  •  👥 ${g.memberCount ?? '?'}`);
 
-        // Discord embed description limiti 4096 karakter -> gerekirse birden fazla embed'e böl
+
         const embeds = [];
         let current = '';
         for (const line of lines) {
@@ -1096,7 +1096,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       }
     }
 
-    // -------------------- /cik --------------------
+
     if (commandName === 'cik') {
       if (interaction.user.id !== OWNER_ID) {
         return interaction.reply({ content: '❌ Bu komutu yalnızca bot sahibi kullanabilir.', ephemeral: true });
@@ -1118,10 +1118,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
           .setTitle('🚪 Sunucudan çıkılıyor')
           .setDescription(`**${guildName}**\n\`${guildId}\`  •  👥 ${memberCount ?? '?'}`);
 
-        // ÖNEMLİ: Cevabı önce gönderiyoruz. Komut, çıkılacak sunucunun içinde
-        // çalıştırılmışsa, bot sunucudan ayrıldıktan SONRA cevap vermeye
-        // çalışmak "Invalid Webhook Token" hatası verir (etkileşim jetonu o
-        // sunucuya bağlıdır ve bot ayrılınca geçersiz kalır).
+
+
+
+
         await interaction.editReply({ embeds: [embed] });
         await targetGuild.leave();
         saveGuildsSnapshot();
@@ -1132,7 +1132,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       }
     }
 
-    // -------------------- /kurtar --------------------
+
     if (commandName === 'kurtar') {
       if (!interaction.guild) return interaction.reply({ content: '❌ Bu komut yalnızca sunucularda kullanılabilir.', ephemeral: true });
       if (interaction.user.id !== interaction.guild.ownerId) {
@@ -1143,7 +1143,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return;
     }
 
-    // -------------------- /karantina --------------------
+
     if (commandName === 'karantina') {
       if (!interaction.guild) return interaction.reply({ content: '❌ Bu komut yalnızca sunucularda kullanılabilir.', ephemeral: true });
       await interaction.deferReply({ ephemeral: true });
@@ -1156,7 +1156,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return;
     }
 
-    // -------------------- /ban --------------------
+
     if (commandName === 'ban') {
       const targetUser = interaction.options.getUser('kullanici');
       const reason = interaction.options.getString('sebep') || 'Belirtilmedi';
@@ -1164,14 +1164,14 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return interaction.reply({ content: `🔨 ${targetUser.tag} yasaklandı. Sebep: ${reason}`, ephemeral: true });
     }
 
-    // -------------------- /unban --------------------
+
     if (commandName === 'unban') {
       const userId = interaction.options.getString('kullanici_id');
       await interaction.guild.members.unban(userId);
       return interaction.reply({ content: `✅ ${userId} kullanıcısının yasağı kaldırıldı.`, ephemeral: true });
     }
 
-    // -------------------- /mute --------------------
+
     if (commandName === 'mute') {
       const targetUser = interaction.options.getUser('kullanici');
       const minutes = interaction.options.getInteger('dakika');
@@ -1181,7 +1181,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return interaction.reply({ content: `🔇 ${targetUser.tag} ${minutes} dakika susturuldu.`, ephemeral: true });
     }
 
-    // -------------------- /unmute --------------------
+
     if (commandName === 'unmute') {
       const targetUser = interaction.options.getUser('kullanici');
       const member = await interaction.guild.members.fetch(targetUser.id);
@@ -1189,7 +1189,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return interaction.reply({ content: `🔊 ${targetUser.tag} kullanıcısının susturması kaldırıldı.`, ephemeral: true });
     }
 
-    // -------------------- /sohbet kilitle | ac --------------------
+
     if (commandName === 'sohbet') {
       const sub = interaction.options.getSubcommand();
       const channel = interaction.channel;
@@ -1212,7 +1212,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
   }
 });
 
-// BAŞLATMA
+
 client.once(Events.ClientReady, async (c) => {
   console.log(`✅ Giriş yapıldı: ${c.user.tag}`);
   await registerCommands();
@@ -1220,10 +1220,10 @@ client.once(Events.ClientReady, async (c) => {
   saveGuildsSnapshot();
 });
 
-// GİRİŞ (retry destekli): Termux'ta mobil ağ/WiFi geçişleri kısa süreli
-// bağlantı zaman aşımlarına sebep olabilir. Bunlarda process'i kapatmak
-// yerine artan bekleme süreleriyle otomatik tekrar dener; sadece token
-// gerçekten geçersizse (kimlik doğrulama hatası) kapanır.
+
+
+
+
 const NETWORK_ERROR_CODES = new Set([
   'UND_ERR_CONNECT_TIMEOUT',
   'ETIMEDOUT',
@@ -1243,7 +1243,7 @@ function isNetworkError(err) {
 }
 
 async function loginWithRetry(attempt = 1) {
-  const MAX_DELAY_MS = 5 * 60 * 1000; // en fazla 5 dakika bekle
+  const MAX_DELAY_MS = 5 * 60 * 1000;
   try {
     await client.login(TOKEN);
   } catch (err) {
