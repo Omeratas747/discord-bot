@@ -1,8 +1,8 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# ============================================================================
-#  TERMUX OTOMATİK KURULUM BETİĞİ (32-bit / armv7 dahil tüm mimariler)
-#  Kullanım: bash install.sh
-# ============================================================================
+
+
+
+
 set -e
 
 echo "🔄 Termux depoları güncelleniyor..."
@@ -10,8 +10,8 @@ pkg update -y
 pkg upgrade -y
 
 echo "📦 Gerekli sistem paketleri kuruluyor (Node.js, derleyici araçları)..."
-# better-sqlite3 gibi native modüller 32-bit cihazda hazır (prebuilt) binary
-# bulamaz ve kaynaktan derlenir; bunun için python/clang/make/pkg-config gerekir.
+
+
 pkg install -y nodejs-lts python clang make pkg-config git sqlite termux-api
 
 echo "🟢 Node sürümü: $(node -v)"
